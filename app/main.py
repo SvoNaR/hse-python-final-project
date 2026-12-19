@@ -1,13 +1,35 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.api.appeals import router as appeals_router
+from app.core.config import DEFAULT_CSV
+from app.db.session import async_session, init_db
 from app.schemas.calculate import CalculateRequest, CalculateResponse
 from app.services.async_math import run_parallel
+from app.services.student_repository import StudentRepository
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_db()
+    # при первом старте подтянем csv, если таблица пустая
+    async with async_session() as session:
+        repo = StudentRepository(session)
+        from sqlalchemy import func, select
+        from app.models.student_record import StudentRecord
+
+        cnt = await session.scalar(select(func.count()).select_from(StudentRecord))
+        if not cnt and DEFAULT_CSV.exists():
+            await repo.load_from_csv(DEFAULT_CSV)
+    yield
+
 
 app = FastAPI(
     title="stud-api",
-    description="Смирнов Г.В., М261МБРАПС — дз 3–4",
-    version="0.2.0",
+    description="Смирнов Г.В., М261МБРАПС — дз 3–6",
+    version="0.3.0",
+    lifespan=lifespan,
 )
 
 app.include_router(appeals_router)
