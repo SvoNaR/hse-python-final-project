@@ -71,3 +71,36 @@ class StudentRepository:
         res = await self.session.execute(q)
         await self.session.commit()
         return res.rowcount or 0
+
+    async def get(self, record_id: int) -> StudentRecord | None:
+        return await self.session.get(StudentRecord, record_id)
+
+    async def list_records(
+        self, skip: int = 0, limit: int = 50, faculty: str | None = None
+    ) -> list[StudentRecord]:
+        q = select(StudentRecord).offset(skip).limit(limit)
+        if faculty:
+            q = q.where(StudentRecord.faculty == faculty)
+        res = await self.session.execute(q)
+        return list(res.scalars().all())
+
+    async def update_record(
+        self, record_id: int, **fields
+    ) -> StudentRecord | None:
+        obj = await self.get(record_id)
+        if not obj:
+            return None
+        for key, val in fields.items():
+            if val is not None:
+                setattr(obj, key, val)
+        await self.session.commit()
+        await self.session.refresh(obj)
+        return obj
+
+    async def delete_one(self, record_id: int) -> bool:
+        obj = await self.get(record_id)
+        if not obj:
+            return False
+        await self.session.delete(obj)
+        await self.session.commit()
+        return True

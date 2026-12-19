@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.appeals import router as appeals_router
+from app.api.grades import router as grades_router
 from app.core.config import DEFAULT_CSV
 from app.db.session import async_session, init_db
 from app.schemas.calculate import CalculateRequest, CalculateResponse
@@ -27,12 +28,13 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="stud-api",
-    description="Смирнов Г.В., М261МБРАПС — дз 3–6",
-    version="0.3.0",
+    description="Смирнов Г.В., М261МБРАПС — дз 3–7",
+    version="0.4.0",
     lifespan=lifespan,
 )
 
 app.include_router(appeals_router)
+app.include_router(grades_router)
 
 
 @app.post("/calculate/", response_model=CalculateResponse)
