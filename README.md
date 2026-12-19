@@ -1,16 +1,8 @@
-# stud-api (v1)
+# stud-api (v2)
 
-Смирнов Григорий Витальевич, группа М261МБРАПС.
+Смирнов Григорий Витальевич, М261МБРАПС.
 
-Демонстрация asyncio в FastAPI: эндпоинт `POST /calculate/`.
+- `POST /calculate/` — дз 3 (async)
+- `POST /appeals/` — дз 4 (обращения абонентов)
 
-## Запуск
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
-```
-
-Документация: http://127.0.0.1:8000/docs
+Запуск: `uvicorn app.main:app --reload`
