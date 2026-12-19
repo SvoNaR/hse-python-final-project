@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps_auth import get_current_user
 from app.db.deps import get_session
+from app.models.user import User
 from app.models.student_record import StudentRecord
 from app.schemas.student import (
     StudentRecordCreate,
@@ -10,7 +12,11 @@ from app.schemas.student import (
 )
 from app.services.student_repository import StudentRepository
 
-router = APIRouter(prefix="/grades", tags=["grades"])
+router = APIRouter(
+    prefix="/grades",
+    tags=["grades"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 def repo(session: AsyncSession = Depends(get_session)) -> StudentRepository:

@@ -1,9 +1,14 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from app.api.deps_auth import get_current_user
 from app.schemas.appeal import SubscriberAppeal
 from app.services.appeal_storage import save_appeal
 
-router = APIRouter(prefix="/appeals", tags=["appeals"])
+router = APIRouter(
+    prefix="/appeals",
+    tags=["appeals"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.post("/")
