@@ -22,3 +22,9 @@ async def get_current_user(
     if not user or not user.is_active:
         raise HTTPException(401, "пользователь недоступен")
     return user
+
+
+async def require_writer(user: User = Depends(get_current_user)) -> User:
+    if user.read_only and user.role != "admin":
+        raise HTTPException(403, "только чтение")
+    return user

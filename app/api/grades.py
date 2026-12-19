@@ -2,7 +2,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps_auth import get_current_user
+from app.api.deps_auth import get_current_user, require_writer
+from app.models.user import User
 from app.db.deps import get_session
 from app.models.student_record import StudentRecord
 from app.schemas.student import (
@@ -27,7 +28,9 @@ def repo(session: AsyncSession = Depends(get_session)) -> StudentRepository:
 
 @router.post("/", response_model=StudentRecordRead, status_code=201)
 async def create_grade(
-    payload: StudentRecordCreate, repository: StudentRepository = Depends(repo)
+    payload: StudentRecordCreate,
+    repository: StudentRepository = Depends(repo),
+    _w: User = Depends(require_writer),
 ):
     row = StudentRecord(**payload.model_dump())
     await repository.add_record(row)
@@ -119,6 +122,7 @@ async def update_grade(
     record_id: int,
     payload: StudentRecordUpdate,
     repository: StudentRepository = Depends(repo),
+    _w: User = Depends(require_writer),
 ):
     updated = await repository.update_record(
         record_id, **payload.model_dump(exclude_unset=True)
@@ -129,7 +133,11 @@ async def update_grade(
 
 
 @router.delete("/{record_id}/", status_code=204)
-async def delete_grade(record_id: int, repository: StudentRepository = Depends(repo)):
+async def delete_grade(
+    record_id: int,
+    repository: StudentRepository = Depends(repo),
+    _w: User = Depends(require_writer),
+):
     ok = await repository.delete_one(record_id)
     if not ok:
         raise HTTPException(404, "запись не найдена")
