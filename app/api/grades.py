@@ -1,15 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps_auth import get_current_user
 from app.db.deps import get_session
-from app.models.user import User
 from app.models.student_record import StudentRecord
 from app.schemas.student import (
     StudentRecordCreate,
     StudentRecordRead,
     StudentRecordUpdate,
 )
+from app.services.background_jobs import job_delete_ids, job_load_csv
+from app.services.cache import cached_get, cached_set
 from app.services.student_repository import StudentRepository
 
 router = APIRouter(
@@ -41,27 +43,74 @@ async def list_grades(
     faculty: str | None = None,
     repository: StudentRepository = Depends(repo),
 ):
-    return await repository.list_records(skip=skip, limit=limit, faculty=faculty)
+    key = f"grades:list:{skip}:{limit}:{faculty}"
+    hit = await cached_get(key)
+    if hit is not None:
+        return hit
+    data = await repository.list_records(skip=skip, limit=limit, faculty=faculty)
+    payload = [StudentRecordRead.model_validate(x).model_dump() for x in data]
+    await cached_set(key, payload)
+    return data
 
 
 @router.get("/courses/", response_model=list[str])
 async def list_courses(repository: StudentRepository = Depends(repo)):
-    return await repository.unique_courses()
+    key = "grades:courses"
+    hit = await cached_get(key)
+    if hit is not None:
+        return hit
+    data = await repository.unique_courses()
+    await cached_set(key, data)
+    return data
 
 
 @router.get("/faculty/{faculty}/average/")
 async def faculty_average(faculty: str, repository: StudentRepository = Depends(repo)):
+    key = f"grades:avg:{faculty}"
+    hit = await cached_get(key)
+    if hit is not None:
+        return hit
     avg = await repository.avg_score_by_faculty(faculty)
     if avg is None:
         raise HTTPException(404, "нет данных по факультету")
-    return {"faculty": faculty, "average": avg}
+    result = {"faculty": faculty, "average": avg}
+    await cached_set(key, result)
+    return result
+
+
+class CsvImportBody(BaseModel):
+    csv_path: str
+
+
+class DeleteListBody(BaseModel):
+    ids: list[int]
+
+
+@router.post("/tasks/import-csv/", status_code=202)
+async def import_csv_background(
+    body: CsvImportBody,
+    bg: BackgroundTasks,
+):
+    bg.add_task(job_load_csv, body.csv_path)
+    return {"detail": "импорт запущен в фоне"}
+
+
+@router.post("/tasks/delete-list/", status_code=202)
+async def delete_list_background(body: DeleteListBody, bg: BackgroundTasks):
+    bg.add_task(job_delete_ids, body.ids)
+    return {"detail": "удаление поставлено в очередь"}
 
 
 @router.get("/{record_id}/", response_model=StudentRecordRead)
 async def get_grade(record_id: int, repository: StudentRepository = Depends(repo)):
+    key = f"grades:one:{record_id}"
+    hit = await cached_get(key)
+    if hit is not None:
+        return hit
     row = await repository.get(record_id)
     if not row:
         raise HTTPException(404, "запись не найдена")
+    await cached_set(key, StudentRecordRead.model_validate(row).model_dump())
     return row
 
 

@@ -21,7 +21,7 @@ async def lifespan(app: FastAPI):
         repo = StudentRepository(session)
         from sqlalchemy import func, select
         from app.models.student_record import StudentRecord  # noqa: F401
-from app.models.user import User  # noqa: F401
+        from app.models.user import User  # noqa: F401
 
         cnt = await session.scalar(select(func.count()).select_from(StudentRecord))
         if not cnt and DEFAULT_CSV.exists():
